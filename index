@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Playful ROV Physics Simulator</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #0b1120;
+            color: #f8fafc;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+        .header-bar {
+            background: #1e293b;
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #334155;
+            font-size: 14px;
+            color: #94a3b8;
+        }
+        .header-bar span {
+            font-weight: bold;
+            color: #38bdf8;
+        }
+        .header-btns button {
+            background: #334155;
+            border: none;
+            color: #fff;
+            padding: 6px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-left: 5px;
+            font-size: 12px;
+        }
+        .header-btns button[aria-pressed="false"] {
+            opacity: 0.55;
+        }
+        .simulation-canvas {
+            flex: 1;
+            position: relative;
+            background: radial-gradient(circle at center, #1e293b 0%, #090d16 100%);
+            overflow: hidden;
+        }
+        .simulation-canvas::before {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-image: linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+        .tether-svg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 7;
+        }
+        .water-surface {
+            position: absolute;
+            top: 60px;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: #38bdf8;
+            box-shadow: 0 0 12px #38bdf8;
+            z-index: 5;
+        }
+        .water-surface-label {
+            position: absolute;
+            top: 35px;
+            left: 20px;
+            color: #38bdf8;
+            font-size: 12px;
+            font-weight: 500;
+            z-index: 6;
+        }
+        .rov-container {
+            position: absolute;
+            left: 50%;
+            top: 200px;
+            transform: translate(-50%, -50%);
+            width: 140px;
+            height: 80px;
+            z-index: 10;
+            will-change: top, left, transform;
+        }
+        .rov-frame {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border: 3px solid #facc15;
+            border-radius: 16px;
+            background: rgba(30, 41, 59, 0.9);
+            box-shadow: 0 0 20px rgba(250, 204, 21, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: border-color 0.2s ease;
+        }
+        .tether-anchor {
+            position: absolute;
+            top: -5px;
+            right: 18px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #f97316;
+            border: 2px solid #fff;
+        }
+        .buoyancy-block-visual {
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 50px;
+            height: 14px;
+            background: #22c55e;
+            border-radius: 4px;
+        }
+        .thruster-visual {
+            position: absolute;
+            left: -14px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 14px;
+            height: 24px;
+            background: #64748b;
+            border-radius: 3px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            color: #fff;
+        }
+        .thruster-plume {
+            position: absolute;
+            left: -38px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 25px;
+            height: 12px;
+            background: linear-gradient(to left, rgba(56, 189, 248, 0.95), transparent);
+            border-radius: 50%;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+        .rov-container.thrusting .thruster-plume {
+            opacity: 1;
+        }
+        .com-marker {
+            position: absolute;
+            top: 55%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 16px;
+            height: 16px;
+            background: #ef4444;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 9px;
+            font-weight: bold;
+        }
+        .cob-marker {
+            position: absolute;
+            top: 25%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 14px;
+            height: 14px;
+            background: #22c55e;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 8px;
+            font-weight: bold;
+            color: #000;
+        }
+        .force-vector-label {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            font-size: 12px;
+            color: #94a3b8;
+            display: flex;
+            gap: 15px;
+            z-index: 20;
+        }
+        .force-vector-label span::before {
+            content: "";
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+        .bv::before { background: #22c55e; }
+        .wv::before { background: #ef4444; }
+        .metrics-row {
+            background: #111827;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            border-top: 1px solid #1f2937;
+            border-bottom: 1px solid #1f2937;
+            padding: 16px;
+            text-align: center;
+        }
+        .metric-item .label {
+            font-size: 12px;
+            color: #94a3b8;
+            margin-bottom: 4px;
+        }
+        .metric-item .value {
+            font-size: 18px;
+            font-weight: bold;
+        }
+        .metric-item .value.alert { color: #f87171; }
+        .metric-item .value.stable { color: #34d399; }
+        .metric-item .value.neutral { color: #38bdf8; }
+        .controls-panel {
+            background: #0f172a;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr) auto;
+            gap: 20px;
+            align-items: center;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .control-group label {
+            font-size: 13px;
+            color: #cbd5e1;
+            display: flex;
+            justify-content: space-between;
+        }
+        .control-group input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+        }
+        .btn-test {
+            background: linear-gradient(to right, #3b82f6, #6366f1);
+            border: none;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+            transition: opacity 0.2s;
+        }
+        .btn-test:hover { opacity: 0.9; }
+    </style>
+</head>
+<body>
+
+    <div class="header-bar">
+        <span>🎮 Dunkin The ROV Simulator'</span>
+        <div class="header-btns">
+            <button id="flipBtn" type="button" title="Flip 180°">↻ Flip</button>
+            <button id="tetherBtn" type="button" aria-pressed="true" title="Toggle Tether">🪢 Tether</button>
+            <button id="resetBtn" type="button" title="Reset">↺</button>
+            <button id="pauseBtn" type="button" title="Pause">⏸</button>
+        </div>
+    </div>
+
+    <div class="simulation-canvas" id="simCanvas">
+        <svg class="tether-svg" id="tetherSvg" aria-hidden="true">
+            <path id="tetherPath" fill="none" stroke="#f97316" stroke-width="2.5" stroke-dasharray="6 4" opacity="0.9"></path>
+        </svg>
+
+        <div class="water-surface"></div>
+        <div class="water-surface-label">Water Surface (0m)</div>
+
+        <div class="rov-container" id="rovContainer">
+            <div class="rov-frame" id="rovFrame">
+                <div class="tether-anchor" title="Tether Attachment"></div>
+                <div class="buoyancy-block-visual" id="buoyancyBlockVisual"></div>
+                <div class="thruster-visual" id="thrusterVisual">X</div>
+                <div class="thruster-plume"></div>
+                <div class="cob-marker">COB</div>
+                <div class="com-marker">COM</div>
+            </div>
+        </div>
+
+        <div class="force-vector-label">
+            <span class="bv">Green Vector: Buoyancy</span>
+            <span class="wv">Red Vector: Weight</span>
+        </div>
+    </div>
+
+    <div class="metrics-row">
+        <div class="metric-item">
+            <div class="label">Ocean Depth</div>
+            <div class="value" id="metricDepth">300 m</div>
+        </div>
+        <div class="metric-item">
+            <div class="label">Water Pressure</div>
+            <div class="value" id="metricPressure">3,118 kPa</div>
+        </div>
+        <div class="metric-item">
+            <div class="label">Net State</div>
+            <div class="value alert" id="metricState">Sinking</div>
+        </div>
+        <div class="metric-item">
+            <div class="label">Stability</div>
+            <div class="value stable" id="metricStability">Stable Frame</div>
+        </div>
+    </div>
+
+    <div class="controls-panel">
+        <div class="control-group">
+            <label>Ocean Depth <span id="valDepth">300m</span></label>
+            <input type="range" id="sliderDepth" min="0" max="1000" value="300">
+        </div>
+        <div class="control-group">
+            <label>ROV Frame Size <span id="valSize">100%</span></label>
+            <input type="range" id="sliderSize" min="50" max="150" value="100">
+        </div>
+        <div class="control-group">
+            <label>Buoyancy Blocks <span id="valBlocks">2 pc</span></label>
+            <input type="range" id="sliderBlocks" min="0" max="5" value="2">
+        </div>
+        <div class="control-group">
+            <label>Thruster Offset <span id="valOffset">0px</span></label>
+            <input type="range" id="sliderOffset" min="-40" max="40" value="0">
+        </div>
+        <button class="btn-test" id="testThrustersBtn" type="button">Hold to Fire Thrusters!</button>
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const WATER_DENSITY = 1025;
+            const GRAVITY = 9.81;
+            const ATM_PRESSURE = 101.3;
+
+            let isPaused = false;
+            let isThrusting = false;
+            let tetherEnabled = true;
+            let posX = 50;
+            let posY = 200;
+            let velX = 0;
+            let velY = 0;
+            let currentAngle = 0;
+            let angularVel = 0;
+            let wavePhase = 0;
+
+            const simCanvas = document.getElementById("simCanvas");
+            const tetherSvg = document.getElementById("tetherSvg");
+            const tetherPath = document.getElementById("tetherPath");
+            const rovContainer = document.getElementById("rovContainer");
+            const rovFrame = document.getElementById("rovFrame");
+            const buoyancyBlockVisual = document.getElementById("buoyancyBlockVisual");
+            const thrusterVisual = document.getElementById("thrusterVisual");
+
+            const flipBtn = document.getElementById("flipBtn");
+            const tetherBtn = document.getElementById("tetherBtn");
+            const resetBtn = document.getElementById("resetBtn");
+            const pauseBtn = document.getElementById("pauseBtn");
+            const testThrustersBtn = document.getElementById("testThrustersBtn");
+
+            const sliderDepth = document.getElementById("sliderDepth");
+            const sliderSize = document.getElementById("sliderSize");
+            const sliderBlocks = document.getElementById("sliderBlocks");
+            const sliderOffset = document.getElementById("sliderOffset");
+
+            const valDepth = document.getElementById("valDepth");
+            const valSize = document.getElementById("valSize");
+            const valBlocks = document.getElementById("valBlocks");
+            const valOffset = document.getElementById("valOffset");
+
+            const metricDepth = document.getElementById("metricDepth");
+            const metricPressure = document.getElementById("metricPressure");
+            const metricState = document.getElementById("metricState");
+            const metricStability = document.getElementById("metricStability");
+
+            function calculatePressure(depthMeters) {
+                return ATM_PRESSURE + (WATER_DENSITY * GRAVITY * depthMeters) / 1000;
+            }
+
+            function updateTether(canvasRect, scale) {
+                if (!tetherEnabled) {
+                    tetherPath.setAttribute("d", "");
+                    return;
+                }
+                const width = canvasRect.width || 800;
+                const height = canvasRect.height || 500;
+                tetherSvg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+
+                const rovCenterX = (posX / 100) * width;
+                const rad = (currentAngle * Math.PI) / 180;
+                const localAnchorX = 42 * scale;
+                const localAnchorY = -36 * scale;
+                const anchorX = rovCenterX + localAnchorX * Math.cos(rad) - localAnchorY * Math.sin(rad);
+                const anchorY = posY + localAnchorX * Math.sin(rad) + localAnchorY * Math.cos(rad);
+
+                const topX = width * 0.56;
+                const topY = 60;
+                const midX = (topX + anchorX) * 0.5 + Math.sin(wavePhase) * 18;
+                const midY = (topY + anchorY) * 0.5 + 14;
+
+                tetherPath.setAttribute("d", `M ${topX} ${topY} Q ${midX} ${midY} ${anchorX} ${anchorY}`);
+            }
+
+            function updateReadouts() {
+                const depth = Number(sliderDepth.value);
+                const sizePct = Number(sliderSize.value);
+                const blocks = Number(sliderBlocks.value);
+                const offset = Number(sliderOffset.value);
+
+                valDepth.textContent = `${depth}m`;
+                valSize.textContent = `${sizePct}%`;
+                valBlocks.textContent = `${blocks} pc`;
+                valOffset.textContent = `${offset}px`;
+
+                metricDepth.textContent = `${depth.toLocaleString()} m`;
+                metricPressure.textContent = `${Math.round(calculatePressure(depth)).toLocaleString()} kPa`;
+
+                const scale = sizePct / 100;
+                rovContainer.style.width = `${140 * scale}px`;
+                rovContainer.style.height = `${80 * scale}px`;
+                buoyancyBlockVisual.style.width = `${Math.max(0, blocks * 22)}px`;
+                buoyancyBlockVisual.style.opacity = blocks > 0 ? "1" : "0";
+                thrusterVisual.style.top = `calc(50% + ${offset}px)`;
+
+                const frameWeight = 2.0 + (sizePct - 50) * 0.025;
+                const buoyancyForce = blocks * 1.1;
+                const netBuoyancy = buoyancyForce - frameWeight;
+
+                if (netBuoyancy > 0.25) {
+                    metricState.textContent = "Floating";
+                    metricState.className = "value neutral";
+                } else if (netBuoyancy < -0.25) {
+                    metricState.textContent = "Sinking";
+                    metricState.className = "value alert";
+                } else {
+                    metricState.textContent = "Neutral";
+                    metricState.className = "value stable";
+                }
+
+                const normalizedAngle = ((currentAngle % 360) + 360) % 360;
+                if (normalizedAngle > 110 && normalizedAngle < 250) {
+                    metricStability.textContent = "Upside Down";
+                    metricStability.className = "value alert";
+                    rovFrame.style.borderColor = "#ef4444";
+                } else if (Math.abs(offset) > 25) {
+                    metricStability.textContent = "Unstable Torque";
+                    metricStability.className = "value alert";
+                    rovFrame.style.borderColor = "#ef4444";
+                } else if (Math.abs(offset) > 10) {
+                    metricStability.textContent = "Slight Pitch";
+                    metricStability.className = "value neutral";
+                    rovFrame.style.borderColor = "#fb923c";
+                } else {
+                    metricStability.textContent = "Stable Frame";
+                    metricStability.className = "value stable";
+                    rovFrame.style.borderColor = "#facc15";
+                }
+
+                return { netBuoyancy, offset, scale };
+            }
+
+            function tick() {
+                const { netBuoyancy, offset, scale } = updateReadouts();
+                const canvasRect = simCanvas.getBoundingClientRect();
+
+                if (!isPaused) {
+                    wavePhase += 0.04;
+                    const minY = 75;
+                    const maxY = Math.max(minY + 20, canvasRect.height - 60);
+
+                    let forceY = -netBuoyancy * 0.06;
+                    let forceX = 0;
+
+                    if (isThrusting) {
+                        forceX += 0.09;
+                        rovContainer.classList.add("thrusting");
+                    } else {
+                        rovContainer.classList.remove("thrusting");
+                    }
+
+                    velX = (velX + forceX) * 0.88;
+                    velY = (velY + forceY) * 0.88;
+
+                    posX += velX;
+                    posY += velY;
+
+                    if (posX < 10) { posX = 10; velX = 0; }
+                    if (posX > 90) { posX = 90; velX = 0; }
+                    if (posY < minY) { posY = minY; velY = 0; }
+                    if (posY > maxY) { posY = maxY; velY = 0; }
+
+                    // Allow full 360° flips without snapping back to upright
+                    const torque = (isThrusting ? offset * 0.015 : 0);
+                    angularVel = (angularVel + torque) * 0.94;
+                    currentAngle += angularVel;
+
+                    rovContainer.style.left = `${posX}%`;
+                    rovContainer.style.top = `${posY}px`;
+                    rovContainer.style.transform = `translate(-50%, -50%) rotate(${currentAngle}deg)`;
+                }
+
+                updateTether(canvasRect, scale);
+                requestAnimationFrame(tick);
+            }
+
+            flipBtn.addEventListener("click", () => {
+                currentAngle += 180;
+                angularVel = 0;
+                updateReadouts();
+            });
+
+            tetherBtn.addEventListener("click", () => {
+                tetherEnabled = !tetherEnabled;
+                tetherBtn.setAttribute("aria-pressed", String(tetherEnabled));
+                updateTether(simCanvas.getBoundingClientRect(), Number(sliderSize.value) / 100);
+            });
+
+            pauseBtn.addEventListener("click", () => {
+                isPaused = !isPaused;
+                pauseBtn.textContent = isPaused ? "▶" : "⏸";
+                pauseBtn.title = isPaused ? "Resume" : "Pause";
+            });
+
+            resetBtn.addEventListener("click", () => {
+                sliderDepth.value = 300;
+                sliderSize.value = 100;
+                sliderBlocks.value = 2;
+                sliderOffset.value = 0;
+                posX = 50;
+                posY = 200;
+                velX = 0;
+                velY = 0;
+                currentAngle = 0;
+                angularVel = 0;
+                tetherEnabled = true;
+                tetherBtn.setAttribute("aria-pressed", "true");
+                isThrusting = false;
+                isPaused = false;
+                pauseBtn.textContent = "⏸";
+                updateReadouts();
+            });
+
+            const startThrust = () => { isThrusting = true; };
+            const stopThrust = () => { isThrusting = false; };
+            testThrustersBtn.addEventListener("mousedown", startThrust);
+            testThrustersBtn.addEventListener("mouseup", stopThrust);
+            testThrustersBtn.addEventListener("mouseleave", stopThrust);
+            testThrustersBtn.addEventListener("touchstart", (e) => { e.preventDefault(); startThrust(); });
+            testThrustersBtn.addEventListener("touchend", stopThrust);
+
+            [sliderDepth, sliderSize, sliderBlocks, sliderOffset].forEach((el) => {
+                el.addEventListener("input", updateReadouts);
+            });
+
+            updateReadouts();
+            requestAnimationFrame(tick);
+        });
+    </script>
+</body>
+</html>
