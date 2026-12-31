@@ -2,9 +2,12 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Playful ROV Physics Simulator</title>
     <style>
+        * {
+            box-sizing: border-box;
+        }
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
             background-color: #0b1120;
@@ -13,37 +16,50 @@
             display: flex;
             flex-direction: column;
             height: 100vh;
+            height: 100dvh;
             overflow: hidden;
+            -webkit-text-size-adjust: 100%;
         }
         .header-bar {
             background: #1e293b;
-            padding: 10px 20px;
+            padding: 8px 14px;
+            padding-top: calc(8px + env(safe-area-inset-top));
             display: flex;
             justify-content: space-between;
             align-items: center;
             border-bottom: 1px solid #334155;
             font-size: 14px;
             color: #94a3b8;
+            gap: 8px;
+            flex-shrink: 0;
         }
         .header-bar span {
             font-weight: bold;
             color: #38bdf8;
+            white-space: nowrap;
+        }
+        .header-btns {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
         }
         .header-btns button {
             background: #334155;
             border: none;
             color: #fff;
+            min-height: 36px;
             padding: 6px 10px;
             border-radius: 6px;
             cursor: pointer;
-            margin-left: 5px;
             font-size: 12px;
+            touch-action: manipulation;
         }
         .header-btns button[aria-pressed="false"] {
             opacity: 0.55;
         }
         .simulation-canvas {
             flex: 1;
+            min-height: 180px;
             position: relative;
             background: radial-gradient(circle at center, #1e293b 0%, #090d16 100%);
             overflow: hidden;
@@ -51,7 +67,7 @@
         .simulation-canvas::before {
             content: "";
             position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
+            inset: 0;
             background-image: linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px),
                               linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px);
             background-size: 40px 40px;
@@ -66,7 +82,7 @@
         }
         .water-surface {
             position: absolute;
-            top: 60px;
+            top: 52px;
             left: 0;
             right: 0;
             height: 3px;
@@ -76,8 +92,8 @@
         }
         .water-surface-label {
             position: absolute;
-            top: 35px;
-            left: 20px;
+            top: 28px;
+            left: 14px;
             color: #38bdf8;
             font-size: 12px;
             font-weight: 500;
@@ -86,7 +102,7 @@
         .rov-container {
             position: absolute;
             left: 50%;
-            top: 200px;
+            top: 180px;
             transform: translate(-50%, -50%);
             width: 140px;
             height: 80px;
@@ -131,15 +147,17 @@
             left: -14px;
             top: 50%;
             transform: translateY(-50%);
-            width: 14px;
-            height: 24px;
+            width: 16px;
+            height: 20px;
             background: #64748b;
             border-radius: 3px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 10px;
+            font-size: 9px;
+            font-weight: bold;
             color: #fff;
+            border: 1px solid #94a3b8;
         }
         .thruster-plume {
             position: absolute;
@@ -147,11 +165,12 @@
             top: 50%;
             transform: translateY(-50%);
             width: 25px;
-            height: 12px;
+            height: 10px;
             background: linear-gradient(to left, rgba(56, 189, 248, 0.95), transparent);
             border-radius: 50%;
             opacity: 0;
             transition: opacity 0.2s ease;
+            pointer-events: none;
         }
         .rov-container.thrusting .thruster-plume {
             opacity: 1;
@@ -191,13 +210,16 @@
         }
         .force-vector-label {
             position: absolute;
-            bottom: 20px;
-            left: 20px;
-            font-size: 12px;
+            bottom: 12px;
+            left: 14px;
+            font-size: 11px;
             color: #94a3b8;
             display: flex;
-            gap: 15px;
+            gap: 12px;
             z-index: 20;
+            background: rgba(11, 17, 32, 0.65);
+            padding: 4px 10px;
+            border-radius: 999px;
         }
         .force-vector-label span::before {
             content: "";
@@ -215,16 +237,18 @@
             grid-template-columns: repeat(4, 1fr);
             border-top: 1px solid #1f2937;
             border-bottom: 1px solid #1f2937;
-            padding: 16px;
+            padding: 10px 12px;
             text-align: center;
+            gap: 8px;
+            flex-shrink: 0;
         }
         .metric-item .label {
-            font-size: 12px;
+            font-size: 11px;
             color: #94a3b8;
-            margin-bottom: 4px;
+            margin-bottom: 2px;
         }
         .metric-item .value {
-            font-size: 18px;
+            font-size: 16px;
             font-weight: bold;
         }
         .metric-item .value.alert { color: #f87171; }
@@ -232,45 +256,74 @@
         .metric-item .value.neutral { color: #38bdf8; }
         .controls-panel {
             background: #0f172a;
-            padding: 20px;
+            padding: 14px 16px;
+            padding-bottom: calc(14px + env(safe-area-inset-bottom));
             display: grid;
-            grid-template-columns: repeat(4, 1fr) auto;
-            gap: 20px;
+            grid-template-columns: repeat(3, 1fr) auto;
+            gap: 14px;
             align-items: center;
+            flex-shrink: 0;
         }
         .control-group {
             display: flex;
             flex-direction: column;
-            gap: 8px;
+            gap: 6px;
         }
         .control-group label {
-            font-size: 13px;
+            font-size: 12px;
             color: #cbd5e1;
             display: flex;
             justify-content: space-between;
         }
         .control-group input[type="range"] {
             width: 100%;
+            height: 28px;
             cursor: pointer;
+            touch-action: pan-y;
         }
         .btn-test {
             background: linear-gradient(to right, #3b82f6, #6366f1);
             border: none;
             color: white;
-            padding: 12px 24px;
+            min-height: 44px;
+            padding: 12px 20px;
             border-radius: 8px;
             font-weight: bold;
             cursor: pointer;
             box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
             transition: opacity 0.2s;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            white-space: nowrap;
         }
         .btn-test:hover { opacity: 0.9; }
+
+        @media (max-width: 760px) {
+            .metrics-row {
+                grid-template-columns: repeat(2, 1fr);
+                padding: 8px 12px;
+            }
+            .metric-item .value {
+                font-size: 14px;
+            }
+            .controls-panel {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 10px 14px;
+                padding: 12px 14px;
+                padding-bottom: calc(12px + env(safe-area-inset-bottom));
+            }
+            .btn-test {
+                grid-column: 1 / -1;
+                width: 100%;
+            }
+        }
     </style>
 </head>
 <body>
 
     <div class="header-bar">
-        <span>🎮 Dunkin The ROV Simulator'</span>
+        <span>🎮 Playful ROV Lab</span>
         <div class="header-btns">
             <button id="flipBtn" type="button" title="Flip 180°">↻ Flip</button>
             <button id="tetherBtn" type="button" aria-pressed="true" title="Toggle Tether">🪢 Tether</button>
@@ -291,16 +344,18 @@
             <div class="rov-frame" id="rovFrame">
                 <div class="tether-anchor" title="Tether Attachment"></div>
                 <div class="buoyancy-block-visual" id="buoyancyBlockVisual"></div>
-                <div class="thruster-visual" id="thrusterVisual">X</div>
-                <div class="thruster-plume"></div>
+                <div class="thruster-visual" id="thrusterVisualA">A</div>
+                <div class="thruster-plume" id="thrusterPlumeA"></div>
+                <div class="thruster-visual" id="thrusterVisualB">B</div>
+                <div class="thruster-plume" id="thrusterPlumeB"></div>
                 <div class="cob-marker">COB</div>
                 <div class="com-marker">COM</div>
             </div>
         </div>
 
         <div class="force-vector-label">
-            <span class="bv">Green Vector: Buoyancy</span>
-            <span class="wv">Red Vector: Weight</span>
+            <span class="bv">Buoyancy</span>
+            <span class="wv">Weight</span>
         </div>
     </div>
 
@@ -325,20 +380,24 @@
 
     <div class="controls-panel">
         <div class="control-group">
-            <label>Ocean Depth <span id="valDepth">300m</span></label>
+            <label for="sliderDepth">Ocean Depth <span id="valDepth">300m</span></label>
             <input type="range" id="sliderDepth" min="0" max="1000" value="300">
         </div>
         <div class="control-group">
-            <label>ROV Frame Size <span id="valSize">100%</span></label>
+            <label for="sliderSize">ROV Frame Size <span id="valSize">100%</span></label>
             <input type="range" id="sliderSize" min="50" max="150" value="100">
         </div>
         <div class="control-group">
-            <label>Buoyancy Blocks <span id="valBlocks">2 pc</span></label>
+            <label for="sliderBlocks">Buoyancy Blocks <span id="valBlocks">2 pc</span></label>
             <input type="range" id="sliderBlocks" min="0" max="5" value="2">
         </div>
         <div class="control-group">
-            <label>Thruster Offset <span id="valOffset">0px</span></label>
-            <input type="range" id="sliderOffset" min="-40" max="40" value="0">
+            <label for="sliderThrusterA">Thruster A <span id="valThrusterA">-20px</span></label>
+            <input type="range" id="sliderThrusterA" min="-40" max="40" value="-20">
+        </div>
+        <div class="control-group">
+            <label for="sliderThrusterB">Thruster B <span id="valThrusterB">20px</span></label>
+            <input type="range" id="sliderThrusterB" min="-40" max="40" value="20">
         </div>
         <button class="btn-test" id="testThrustersBtn" type="button">Hold to Fire Thrusters!</button>
     </div>
@@ -348,12 +407,13 @@
             const WATER_DENSITY = 1025;
             const GRAVITY = 9.81;
             const ATM_PRESSURE = 101.3;
+            const THRUST_MAGNITUDE = 0.09;
 
             let isPaused = false;
             let isThrusting = false;
             let tetherEnabled = true;
             let posX = 50;
-            let posY = 200;
+            let posY = 180;
             let velX = 0;
             let velY = 0;
             let currentAngle = 0;
@@ -366,7 +426,10 @@
             const rovContainer = document.getElementById("rovContainer");
             const rovFrame = document.getElementById("rovFrame");
             const buoyancyBlockVisual = document.getElementById("buoyancyBlockVisual");
-            const thrusterVisual = document.getElementById("thrusterVisual");
+            const thrusterVisualA = document.getElementById("thrusterVisualA");
+            const thrusterVisualB = document.getElementById("thrusterVisualB");
+            const thrusterPlumeA = document.getElementById("thrusterPlumeA");
+            const thrusterPlumeB = document.getElementById("thrusterPlumeB");
 
             const flipBtn = document.getElementById("flipBtn");
             const tetherBtn = document.getElementById("tetherBtn");
@@ -377,12 +440,14 @@
             const sliderDepth = document.getElementById("sliderDepth");
             const sliderSize = document.getElementById("sliderSize");
             const sliderBlocks = document.getElementById("sliderBlocks");
-            const sliderOffset = document.getElementById("sliderOffset");
+            const sliderThrusterA = document.getElementById("sliderThrusterA");
+            const sliderThrusterB = document.getElementById("sliderThrusterB");
 
             const valDepth = document.getElementById("valDepth");
             const valSize = document.getElementById("valSize");
             const valBlocks = document.getElementById("valBlocks");
-            const valOffset = document.getElementById("valOffset");
+            const valThrusterA = document.getElementById("valThrusterA");
+            const valThrusterB = document.getElementById("valThrusterB");
 
             const metricDepth = document.getElementById("metricDepth");
             const metricPressure = document.getElementById("metricPressure");
@@ -391,6 +456,10 @@
 
             function calculatePressure(depthMeters) {
                 return ATM_PRESSURE + (WATER_DENSITY * GRAVITY * depthMeters) / 1000;
+            }
+
+            function getViewportScale(canvasRect) {
+                return canvasRect.width < 520 ? 0.78 : 1;
             }
 
             function updateTether(canvasRect, scale) {
@@ -410,33 +479,40 @@
                 const anchorY = posY + localAnchorX * Math.sin(rad) + localAnchorY * Math.cos(rad);
 
                 const topX = width * 0.56;
-                const topY = 60;
-                const midX = (topX + anchorX) * 0.5 + Math.sin(wavePhase) * 18;
-                const midY = (topY + anchorY) * 0.5 + 14;
+                const topY = 52;
+                const midX = (topX + anchorX) * 0.5 + Math.sin(wavePhase) * 16;
+                const midY = (topY + anchorY) * 0.5 + 12;
 
                 tetherPath.setAttribute("d", `M ${topX} ${topY} Q ${midX} ${midY} ${anchorX} ${anchorY}`);
             }
 
-            function updateReadouts() {
+            function updateReadouts(canvasRect) {
                 const depth = Number(sliderDepth.value);
                 const sizePct = Number(sliderSize.value);
                 const blocks = Number(sliderBlocks.value);
-                const offset = Number(sliderOffset.value);
+                const offsetA = Number(sliderThrusterA.value);
+                const offsetB = Number(sliderThrusterB.value);
+                const netOffset = (offsetA + offsetB) / 2;
 
                 valDepth.textContent = `${depth}m`;
                 valSize.textContent = `${sizePct}%`;
                 valBlocks.textContent = `${blocks} pc`;
-                valOffset.textContent = `${offset}px`;
+                valThrusterA.textContent = `${offsetA}px`;
+                valThrusterB.textContent = `${offsetB}px`;
 
                 metricDepth.textContent = `${depth.toLocaleString()} m`;
                 metricPressure.textContent = `${Math.round(calculatePressure(depth)).toLocaleString()} kPa`;
 
-                const scale = sizePct / 100;
+                const scale = (sizePct / 100) * getViewportScale(canvasRect);
                 rovContainer.style.width = `${140 * scale}px`;
                 rovContainer.style.height = `${80 * scale}px`;
                 buoyancyBlockVisual.style.width = `${Math.max(0, blocks * 22)}px`;
                 buoyancyBlockVisual.style.opacity = blocks > 0 ? "1" : "0";
-                thrusterVisual.style.top = `calc(50% + ${offset}px)`;
+
+                thrusterVisualA.style.top = `calc(50% + ${offsetA}px)`;
+                thrusterVisualB.style.top = `calc(50% + ${offsetB}px)`;
+                thrusterPlumeA.style.top = `calc(50% + ${offsetA}px)`;
+                thrusterPlumeB.style.top = `calc(50% + ${offsetB}px)`;
 
                 const frameWeight = 2.0 + (sizePct - 50) * 0.025;
                 const buoyancyForce = blocks * 1.1;
@@ -458,11 +534,11 @@
                     metricStability.textContent = "Upside Down";
                     metricStability.className = "value alert";
                     rovFrame.style.borderColor = "#ef4444";
-                } else if (Math.abs(offset) > 25) {
+                } else if (Math.abs(netOffset) > 25) {
                     metricStability.textContent = "Unstable Torque";
                     metricStability.className = "value alert";
                     rovFrame.style.borderColor = "#ef4444";
-                } else if (Math.abs(offset) > 10) {
+                } else if (Math.abs(netOffset) > 10) {
                     metricStability.textContent = "Slight Pitch";
                     metricStability.className = "value neutral";
                     rovFrame.style.borderColor = "#fb923c";
@@ -472,23 +548,26 @@
                     rovFrame.style.borderColor = "#facc15";
                 }
 
-                return { netBuoyancy, offset, scale };
+                return { netBuoyancy, netOffset, scale };
             }
 
             function tick() {
-                const { netBuoyancy, offset, scale } = updateReadouts();
                 const canvasRect = simCanvas.getBoundingClientRect();
+                const { netBuoyancy, netOffset, scale } = updateReadouts(canvasRect);
 
                 if (!isPaused) {
                     wavePhase += 0.04;
-                    const minY = 75;
-                    const maxY = Math.max(minY + 20, canvasRect.height - 60);
+                    const width = canvasRect.width || 800;
+                    const minY = 68;
+                    const maxY = Math.max(minY + 20, canvasRect.height - 52);
 
                     let forceY = -netBuoyancy * 0.06;
                     let forceX = 0;
 
                     if (isThrusting) {
-                        forceX += 0.09;
+                        const rad = (currentAngle * Math.PI) / 180;
+                        forceX += ((Math.cos(rad) * THRUST_MAGNITUDE) / width) * 100 * 14;
+                        forceY += Math.sin(rad) * THRUST_MAGNITUDE;
                         rovContainer.classList.add("thrusting");
                     } else {
                         rovContainer.classList.remove("thrusting");
@@ -500,13 +579,13 @@
                     posX += velX;
                     posY += velY;
 
-                    if (posX < 10) { posX = 10; velX = 0; }
-                    if (posX > 90) { posX = 90; velX = 0; }
+                    const marginX = canvasRect.width < 520 ? 22 : 12;
+                    if (posX < marginX) { posX = marginX; velX = 0; }
+                    if (posX > 100 - marginX) { posX = 100 - marginX; velX = 0; }
                     if (posY < minY) { posY = minY; velY = 0; }
                     if (posY > maxY) { posY = maxY; velY = 0; }
 
-                    // Allow full 360° flips without snapping back to upright
-                    const torque = (isThrusting ? offset * 0.015 : 0);
+                    const torque = (isThrusting ? netOffset * 0.015 : 0);
                     angularVel = (angularVel + torque) * 0.94;
                     currentAngle += angularVel;
 
@@ -522,13 +601,14 @@
             flipBtn.addEventListener("click", () => {
                 currentAngle += 180;
                 angularVel = 0;
-                updateReadouts();
+                updateReadouts(simCanvas.getBoundingClientRect());
             });
 
             tetherBtn.addEventListener("click", () => {
                 tetherEnabled = !tetherEnabled;
                 tetherBtn.setAttribute("aria-pressed", String(tetherEnabled));
-                updateTether(simCanvas.getBoundingClientRect(), Number(sliderSize.value) / 100);
+                const rect = simCanvas.getBoundingClientRect();
+                updateTether(rect, (Number(sliderSize.value) / 100) * getViewportScale(rect));
             });
 
             pauseBtn.addEventListener("click", () => {
@@ -541,9 +621,10 @@
                 sliderDepth.value = 300;
                 sliderSize.value = 100;
                 sliderBlocks.value = 2;
-                sliderOffset.value = 0;
+                sliderThrusterA.value = -20;
+                sliderThrusterB.value = 20;
                 posX = 50;
-                posY = 200;
+                posY = 180;
                 velX = 0;
                 velY = 0;
                 currentAngle = 0;
@@ -553,22 +634,24 @@
                 isThrusting = false;
                 isPaused = false;
                 pauseBtn.textContent = "⏸";
-                updateReadouts();
+                updateReadouts(simCanvas.getBoundingClientRect());
             });
 
             const startThrust = () => { isThrusting = true; };
             const stopThrust = () => { isThrusting = false; };
-            testThrustersBtn.addEventListener("mousedown", startThrust);
-            testThrustersBtn.addEventListener("mouseup", stopThrust);
-            testThrustersBtn.addEventListener("mouseleave", stopThrust);
-            testThrustersBtn.addEventListener("touchstart", (e) => { e.preventDefault(); startThrust(); });
-            testThrustersBtn.addEventListener("touchend", stopThrust);
+            testThrustersBtn.addEventListener("pointerdown", (e) => {
+                e.preventDefault();
+                startThrust();
+            });
+            testThrustersBtn.addEventListener("pointerup", stopThrust);
+            testThrustersBtn.addEventListener("pointercancel", stopThrust);
+            testThrustersBtn.addEventListener("pointerleave", stopThrust);
 
-            [sliderDepth, sliderSize, sliderBlocks, sliderOffset].forEach((el) => {
-                el.addEventListener("input", updateReadouts);
+            [sliderDepth, sliderSize, sliderBlocks, sliderThrusterA, sliderThrusterB].forEach((el) => {
+                el.addEventListener("input", () => updateReadouts(simCanvas.getBoundingClientRect()));
             });
 
-            updateReadouts();
+            updateReadouts(simCanvas.getBoundingClientRect());
             requestAnimationFrame(tick);
         });
     </script>
